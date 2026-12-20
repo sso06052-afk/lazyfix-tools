@@ -76,7 +76,7 @@ def collect(ticker, market, days):
         q = res['indicators']['quote'][0]
         for i, ts in enumerate(res.get('timestamp') or []):
             o, h, l, c, v = q['open'][i], q['high'][i], q['low'][i], q['close'][i], q['volume'][i]
-            if None in (o, h, l, c):
+            if None in (o, h, l, c) or min(o, h, l, c) <= 0:  # 빈 값, 0원 봉은 버려요(앱이 깨진 파일로 봐요)
                 continue
             local = datetime.datetime.fromtimestamp(ts - ts % 60, tz)
             session_open = datetime.datetime.combine(local.date(), open_t, tz)
@@ -154,6 +154,11 @@ def to_file(symbol, market, day_str, minutes, official):
         bars.append(prev)
     day_open, day_close = r(official[0]), r(official[1])
     b0 = bars[0]
+    # 야후 일봉 시가가 0으로 올 때가 있어요(2026-12-02 국내 16종목). 그러면 첫 1분봉 시가를 써요(0원 봉이 나가면 앱이 그날을 못 씀).
+    if not day_open or day_open <= 0:
+        day_open = b0[0]
+    if not day_close or day_close <= 0:
+        day_close = bars[-1][3]
     bars[0] = [day_open, max(b0[1], day_open), min(b0[2], day_open), b0[3], b0[4]]
     bars.append([day_close, day_close, day_close, day_close, 0])  # 공식 종가 봉(국내 15:30·미국 16:00)
     return {'s': symbol, 'd': day_str, 'm': market, 'tz': tzname, 'open': open_t.strftime('%H:%M'), 'first': first, 'closeBar': 1, 'bars': bars}
